@@ -7,13 +7,14 @@ repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 evidence_root=""
 python_bin=""
 browser_source=""
+archive=""
 require_offline=0
 inspect_only=0
 xvfb_pid=""
 permission_probe_root=""
 
 usage() {
-  echo "Usage: $0 --evidence-root DIR --python PYTHON --browser-source DIR [--require-offline] [--inspect-only]"
+  echo "Usage: $0 --evidence-root DIR --python PYTHON --browser-source DIR [--archive FILE] [--require-offline] [--inspect-only]"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -28,6 +29,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --browser-source)
       browser_source="$2"
+      shift 2
+      ;;
+    --archive)
+      archive="$(realpath -e "$2")"
       shift 2
       ;;
     --require-offline)
@@ -74,6 +79,10 @@ case "$evidence_root/" in
     exit 1
     ;;
 esac
+if [[ -n "$archive" && -n "$(find "$evidence_root" -mindepth 1 -print -quit)" ]]; then
+  echo "Archive validation requires an empty evidence directory." >&2
+  exit 1
+fi
 
 logs="$evidence_root/logs"
 artifacts="$evidence_root/artifacts"
@@ -196,14 +205,19 @@ run env PLAYWRIGHT_BROWSERS_PATH="$browser_source" COVERAGE_FILE="$work/.coverag
   "$python_bin" tools/run_tests.py all --coverage
 run env COVERAGE_FILE="$work/.coverage" "$python_bin" -m coverage report
 
-run env \
-  LIBREMARK_PDF_PYTHON="$python_bin" \
-  LIBREMARK_PDF_BROWSER_SOURCE="$browser_source" \
-  LIBREMARK_PDF_DISTPATH="$artifacts" \
-  LIBREMARK_PDF_WORKPATH="$work" \
-  ./tools/build-linux-artifact.sh
+if [[ -z "$archive" ]]; then
+  run env \
+    LIBREMARK_PDF_PYTHON="$python_bin" \
+    LIBREMARK_PDF_BROWSER_SOURCE="$browser_source" \
+    LIBREMARK_PDF_DISTPATH="$artifacts" \
+    LIBREMARK_PDF_WORKPATH="$work" \
+    ./tools/build-linux-artifact.sh
+  archive="$artifacts/LibreMarkPDF-linux-x86_64-candidate.tar.gz"
+  run "$python_bin" -m tools.release_candidate record linux-x86_64 "$archive"
+fi
 
-candidate="$artifacts/LibreMarkPDF"
+run "$python_bin" -m tools.release_candidate extract linux-x86_64 "$archive" "$external_parent"
+candidate="$external_parent/LibreMarkPDF"
 for manual in MANUAL_EN.pdf MANUEL_FR.pdf; do
   if [[ ! -s "$candidate/_internal/docs/$manual" ]]; then
     echo "Packaged localized manual is missing or empty: $manual" >&2
@@ -214,9 +228,7 @@ if [[ -e "$candidate/_internal/browsers/.links" ]]; then
   echo "Playwright source-link metadata must not enter the candidate." >&2
   exit 1
 fi
-external_candidate="$external_parent/LibreMark PDF – Linux x86_64"
-mkdir -p "$external_parent"
-cp -a "$candidate" "$external_candidate"
+external_candidate="$candidate"
 cli="$external_candidate/LibreMarkPDF-cli"
 gui="$external_candidate/LibreMarkPDF"
 debug_gui="$external_candidate/LibreMarkPDF-debug"
@@ -412,6 +424,8 @@ Display scale(s): ____________________
 Evidence screenshots/video paths: ____________________
 Result: PASS / FAIL
 EOF
+printf '\nCandidate commit: %s\nCandidate archive SHA-256: %s\n' \
+  "$commit" "$(sha256sum "$archive" | cut -d ' ' -f 1)" >> "$evidence_root/manual-linux-gui-review.md"
 
 network_state "$logs/network-after.txt"
 assert_offline "$logs/network-after.txt"
@@ -434,6 +448,9 @@ if [[ $canonical_exit -ne 0 ]]; then
   echo "Canonical comparison failed; Linux candidate validation is incomplete." >&2
   exit 1
 fi
+run "$python_bin" -m tools.release_candidate attest linux-x86_64 "$archive" \
+  "$evidence_root/canonical-report.json" "$artifacts/LibreMarkPDF-linux-x86_64.spdx.json" \
+  "$evidence_root/validated.json"
 echo "Validation checks completed; sealing Linux candidate evidence."
 exec 1>&3 2>&4 3>&- 4>&-
 wait "$transcript_pid"

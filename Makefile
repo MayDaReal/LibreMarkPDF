@@ -43,10 +43,10 @@ build-linux:
 	LIBREMARK_PDF_PYTHON="$(PYTHON)" LIBREMARK_PDF_BROWSER_SOURCE="$(BROWSER_DIR)" LIBREMARK_PDF_DISTPATH="$(DIST_DIR)" ./tools/build-linux-artifact.sh
 
 validate-windows:
-	powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\validate-windows-artifact.ps1 -EvidenceRoot "$(DIST_DIR)" -Python "$(PYTHON)"
+	powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\validate-windows-artifact.ps1 -EvidenceRoot "$(DIST_DIR)" -Python "$(PYTHON)" $(if $(ARCHIVE),-Archive "$(ARCHIVE)")
 
 validate-linux:
-	./tools/validate-linux-artifact.sh --evidence-root "$(DIST_DIR)" --python "$(PYTHON)" --browser-source "$(BROWSER_DIR)"
+	./tools/validate-linux-artifact.sh --evidence-root "$(DIST_DIR)" --python "$(PYTHON)" --browser-source "$(BROWSER_DIR)" $(if $(ARCHIVE),--archive "$(ARCHIVE)")
 
 compare-platforms:
 	@echo "Use the artifact comparison reports produced by validate-windows and validate-linux."

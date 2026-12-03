@@ -9,9 +9,6 @@ on:
 permissions:
   contents: read
 
-env:
-  PYTHON_VERSION: "3.14.10"
-
 jobs:
   pure-tests:
     runs-on: ubuntu-24.04
@@ -19,7 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          python-version-file: .python-version
           cache: pip
           cache-dependency-path: requirements/locks/linux-x86_64-py314.txt
       - name: Install locked test dependencies
@@ -39,7 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          python-version-file: .python-version
           cache: pip
           cache-dependency-path: requirements/locks/linux-x86_64-py314.txt
       - name: Install locked test dependencies
@@ -68,7 +65,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          python-version-file: .python-version
       - run: python tools/check_source_hygiene.py
       - name: Build and inspect source archive
         run: |

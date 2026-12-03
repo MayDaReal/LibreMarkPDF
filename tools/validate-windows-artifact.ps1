@@ -4,6 +4,8 @@ param(
 
     [string]$Python = "",
 
+    [string]$Archive = "",
+
     [switch]$RequireOffline
 )
 
@@ -44,6 +46,12 @@ if ($EvidenceRoot.StartsWith($RepoRoot, [StringComparison]::OrdinalIgnoreCase) -
     -not $EvidenceRoot.StartsWith((Join-Path $RepoRoot "dist"), [StringComparison]::OrdinalIgnoreCase)) {
     throw "EvidenceRoot must be outside the repository or under dist\."
 }
+if ($Archive) {
+    $Archive = (Resolve-Path -LiteralPath $Archive).Path
+    if ((Test-Path -LiteralPath $EvidenceRoot) -and (Get-ChildItem -LiteralPath $EvidenceRoot -Force)) {
+        throw "Archive validation requires an empty evidence directory."
+    }
+}
 New-Item -ItemType Directory -Force -Path $EvidenceRoot | Out-Null
 $LogDir = New-Item -ItemType Directory -Force -Path (Join-Path $EvidenceRoot "logs")
 $ArtifactDir = New-Item -ItemType Directory -Force -Path (Join-Path $EvidenceRoot "artifacts")
@@ -60,7 +68,7 @@ function Invoke-Native {
         [int[]]$AllowedExitCodes = @(0)
     )
     Write-Host ("> " + $File + " " + ($Arguments -join " "))
-    & $File @Arguments
+    & $File @Arguments | Out-Host
     $Code = $LASTEXITCODE
     Write-Host ("exit=" + $Code)
     if ($AllowedExitCodes -notcontains $Code) {
@@ -154,13 +162,22 @@ try {
 
     Invoke-Native $Python @("-m", "unittest", "discover", "-s", "tests", "-v")
 
-    $env:LIBREMARK_PDF_DISTPATH = $ArtifactDir.FullName
-    $env:LIBREMARK_PDF_WORKPATH = $WorkDir.FullName
-    $env:LIBREMARK_PDF_PYTHON = $Python
-    $env:LIBREMARK_PDF_BROWSER_SOURCE = $BrowserSource
-    Invoke-Native (Join-Path $RepoRoot "tools\build-windows-artifact.bat")
+    if (-not $Archive) {
+        $env:LIBREMARK_PDF_DISTPATH = $ArtifactDir.FullName
+        $env:LIBREMARK_PDF_WORKPATH = $WorkDir.FullName
+        $env:LIBREMARK_PDF_PYTHON = $Python
+        $env:LIBREMARK_PDF_BROWSER_SOURCE = $BrowserSource
+        Invoke-Native (Join-Path $RepoRoot "tools\build-windows-artifact.bat")
+        Invoke-Native $Python @("-m", "tools.release_candidate", "pack-windows", $ArtifactDir.FullName)
+        $Archive = Join-Path $ArtifactDir ("LibreMarkPDF-Windows-x64-unsigned-" + $Commit.Substring(0, 12) + ".zip")
+    }
 
-    $Candidate = Join-Path $ArtifactDir "LibreMarkPDF"
+    # Windows PowerShell 5.1 can decode BOM-less UTF-8 scripts as ANSI.
+    $EAcute = [char]0x00E9
+    $ExternalRoot = Join-Path $RuntimeDir ("LibreMark PDF validation " + $EAcute + "preuve")
+    Invoke-Native $Python @("-m", "tools.release_candidate", "extract", "windows-x64", $Archive, $ExternalRoot)
+    $ExternalCandidate = Join-Path $ExternalRoot "LibreMarkPDF"
+    $Candidate = $ExternalCandidate
     $GuiPath = Join-Path $Candidate "LibreMarkPDF.exe"
     $script:CliPath = Join-Path $Candidate "LibreMarkPDF-cli.exe"
     $DebugPath = Join-Path $Candidate "LibreMarkPDF-debug.exe"
@@ -179,18 +196,6 @@ try {
     if (Test-Path -LiteralPath (Join-Path $Candidate "_internal\browsers\.links")) {
         throw "Playwright source-link metadata must not enter the candidate."
     }
-
-    # Windows PowerShell 5.1 may decode a UTF-8 script without a BOM through the
-    # active ANSI code page. Build the non-ASCII test character explicitly so
-    # this remains a genuine Unicode-path probe on every supported host.
-    $EAcute = [char]0x00E9
-    $ExternalRoot = Join-Path $RuntimeDir ("LibreMark PDF validation " + $EAcute + "preuve")
-    $ExternalCandidate = Join-Path $ExternalRoot "LibreMarkPDF"
-    New-Item -ItemType Directory -Force -Path $ExternalRoot | Out-Null
-    Copy-Item -LiteralPath $Candidate -Destination $ExternalCandidate -Recurse
-    $GuiPath = Join-Path $ExternalCandidate "LibreMarkPDF.exe"
-    $script:CliPath = Join-Path $ExternalCandidate "LibreMarkPDF-cli.exe"
-    $DebugPath = Join-Path $ExternalCandidate "LibreMarkPDF-debug.exe"
 
     $IsolatedProfile = New-Item -ItemType Directory -Force -Path (
         Join-Path $RuntimeDir "empty-profile"
@@ -225,6 +230,8 @@ try {
     if ($RequireOffline -and $OnlineBefore.Count -ne 0) {
         throw "RequireOffline was selected but a physical network adapter is up before runtime tests."
     }
+    $Doctor = Invoke-CliCase "doctor" @("doctor", "--json") 0
+    if ($Doctor.status -ne "ok") { throw "Frozen diagnostic check failed." }
 
     $Input = Join-Path $ExternalRoot ("rapport " + $EAcute + " avec espace.md")
     $Image = Join-Path $ExternalRoot "blue-square.svg"
@@ -368,7 +375,7 @@ try {
     $CanonicalActual = Join-Path $EvidenceRoot "canonical-actual"
     $CanonicalReport = Join-Path $EvidenceRoot "canonical-report.json"
     $CanonicalDiff = Join-Path $EvidenceRoot "canonical-diff"
-    Invoke-Native $Python @(
+    $CanonicalExit = Invoke-Native $Python @(
         "tools\artifact_visual_regression.py",
         "--converter", $script:CliPath,
         "--manifest", (Join-Path $CanonicalFixtureRoot "manifest.json"),
@@ -414,11 +421,7 @@ try {
         Join-Path $LogDir "size-performance.json"
     ) -Encoding UTF8
 
-    $CandidateZip = Join-Path $ArtifactDir (
-        "LibreMarkPDF-Windows-x64-unsigned-" + $Commit.Substring(0, 12) + ".zip"
-    )
-    Compress-Archive -LiteralPath $ExternalCandidate -DestinationPath $CandidateZip -Force
-    Get-FileHash -Algorithm SHA256 -LiteralPath $CandidateZip |
+    Get-FileHash -Algorithm SHA256 -LiteralPath $Archive |
         Select-Object Path, Algorithm, Hash | ConvertTo-Json |
         Set-Content -LiteralPath (Join-Path $LogDir "candidate-zip-sha256.json") -Encoding UTF8
 
@@ -427,6 +430,7 @@ try {
 
 Candidate commit: $Commit
 Candidate GUI: $GuiPath
+Candidate archive SHA-256: $((Get-FileHash -Algorithm SHA256 -LiteralPath $Archive).Hash)
 
 - [ ] Windowed GUI starts with no console; diagnostic GUI starts with a console.
 - [ ] Sample and source previews render while physically disconnected.
@@ -455,6 +459,10 @@ Result: PASS / FAIL
     $StatusAfter | Set-Content -LiteralPath (Join-Path $LogDir "git-status-after.txt") -Encoding UTF8
     if ($PorcelainAfter) {
         throw "The native source checkout changed during evidence collection."
+    }
+    if ($CanonicalExit -eq 0) {
+        Invoke-Native $Python @("-m", "tools.release_candidate", "attest", "windows-x64", $Archive,
+            $CanonicalReport, $Sbom, (Join-Path $EvidenceRoot "validated.json"))
     }
 } finally {
     if ($null -ne $OldEnvironment) {
@@ -488,4 +496,5 @@ Compress-Archive -LiteralPath $EvidenceRoot -DestinationPath $EvidenceArchive -F
 $EvidenceHash = Get-FileHash -Algorithm SHA256 -LiteralPath $EvidenceArchive
 Write-Host ("Evidence archive: " + $EvidenceArchive)
 Write-Host ("Evidence SHA-256: " + $EvidenceHash.Hash.ToLowerInvariant())
+if ($CanonicalExit -ne 0) { throw "Canonical comparison failed; Windows candidate validation is incomplete." }
 Write-Host "Automation complete. Windows validation still requires the signed manual GUI review and integrator evaluation."
