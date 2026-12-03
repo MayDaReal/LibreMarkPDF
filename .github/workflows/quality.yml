@@ -26,11 +26,13 @@ jobs:
           "CANDIDATE_DIR=$(Join-Path $env:RUNNER_TEMP 'candidate upload')" >> $env:GITHUB_ENV
           "EVIDENCE_DIR=$(Join-Path $env:RUNNER_TEMP 'native evidence')" >> $env:GITHUB_ENV
           "PROOF_DIR=$(Join-Path $env:RUNNER_TEMP 'release proof')" >> $env:GITHUB_ENV
-      - run: git config --global core.autocrlf false
-      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - name: Fetch the original build source
+        shell: bash
+        run: |
+          git init
+          git config core.autocrlf false
+          git fetch --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" c3a6bdfdf346151730005965009e8b0be962ee4b
+          git checkout --detach FETCH_HEAD
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-${{ matrix.platform }}
