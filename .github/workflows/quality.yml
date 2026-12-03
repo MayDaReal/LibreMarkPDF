@@ -1,75 +1,14 @@
-name: Native Windows release smoke
+name: Validate original Windows archive
 
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: native-release-${{ github.sha }}
-  cancel-in-progress: false
+  actions: read
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: windows-x64
-            runner: windows-2025
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - name: Set build paths
-        shell: pwsh
-        run: |
-          "LIBREMARK_PDF_BROWSER_SOURCE=$(Join-Path $env:RUNNER_TEMP 'release-browsers')" >> $env:GITHUB_ENV
-          "LIBREMARK_PDF_DISTPATH=$(Join-Path $env:RUNNER_TEMP 'candidate')" >> $env:GITHUB_ENV
-          "LIBREMARK_PDF_WORKPATH=$(Join-Path $env:RUNNER_TEMP 'candidate-build')" >> $env:GITHUB_ENV
-      - run: git config --global core.autocrlf false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: .python-version
-      - name: Install locked dependencies
-        run: >-
-          python -m pip install --only-binary=:all: --require-hashes
-          -r requirements/locks/${{ matrix.platform }}-py314.txt
-      - name: Stage Chromium and build Linux archive
-        if: runner.os == 'Linux'
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: ${{ env.LIBREMARK_PDF_BROWSER_SOURCE }}
-        run: |
-          python -m playwright install --with-deps --only-shell chromium
-          ./tools/build-linux-artifact.sh
-          python -m tools.release_candidate record linux-x86_64 "$LIBREMARK_PDF_DISTPATH/LibreMarkPDF-linux-x86_64-candidate.tar.gz"
-      - name: Stage Chromium and build Windows archive
-        if: runner.os == 'Windows'
-        shell: powershell
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: ${{ env.LIBREMARK_PDF_BROWSER_SOURCE }}
-        run: |
-          python -m playwright install --only-shell chromium
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $env:LIBREMARK_PDF_PYTHON = (Get-Command python).Source
-          & .\tools\build-windows-artifact.bat
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m tools.release_candidate pack-windows $env:LIBREMARK_PDF_DISTPATH
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: build-${{ matrix.platform }}
-          path: |
-            ${{ env.LIBREMARK_PDF_DISTPATH }}/*.zip
-            ${{ env.LIBREMARK_PDF_DISTPATH }}/*.tar.gz
-            ${{ env.LIBREMARK_PDF_DISTPATH }}/*.build.json
-          if-no-files-found: error
-          compression-level: 0
-
   validate:
-    needs: build
     strategy:
       fail-fast: false
       matrix:
@@ -95,6 +34,8 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-${{ matrix.platform }}
+          github-token: ${{ github.token }}
+          run-id: 47205698879
           path: ${{ env.CANDIDATE_DIR }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
