@@ -1,0 +1,163 @@
+name: Prepare release candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-release-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            runner: ubuntu-24.04
+          - platform: windows-x64
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Set build paths
+        shell: pwsh
+        run: |
+          "LIBREMARK_PDF_BROWSER_SOURCE=$(Join-Path $env:RUNNER_TEMP 'release-browsers')" >> $env:GITHUB_ENV
+          "LIBREMARK_PDF_DISTPATH=$(Join-Path $env:RUNNER_TEMP 'candidate')" >> $env:GITHUB_ENV
+          "LIBREMARK_PDF_WORKPATH=$(Join-Path $env:RUNNER_TEMP 'candidate-build')" >> $env:GITHUB_ENV
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: Install locked dependencies
+        run: >-
+          python -m pip install --only-binary=:all: --require-hashes
+          -r requirements/locks/${{ matrix.platform }}-py314.txt
+      - name: Stage Chromium and build Linux archive
+        if: runner.os == 'Linux'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ env.LIBREMARK_PDF_BROWSER_SOURCE }}
+        run: |
+          python -m playwright install --with-deps --only-shell chromium
+          ./tools/build-linux-artifact.sh
+          python -m tools.release_candidate record linux-x86_64 "$LIBREMARK_PDF_DISTPATH/LibreMarkPDF-linux-x86_64-candidate.tar.gz"
+      - name: Stage Chromium and build Windows archive
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ env.LIBREMARK_PDF_BROWSER_SOURCE }}
+        run: |
+          python -m playwright install --only-shell chromium
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:LIBREMARK_PDF_PYTHON = (Get-Command python).Source
+          & .\tools\build-windows-artifact.bat
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m tools.release_candidate pack-windows $env:LIBREMARK_PDF_DISTPATH
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-${{ matrix.platform }}
+          path: |
+            ${{ env.LIBREMARK_PDF_DISTPATH }}/*.zip
+            ${{ env.LIBREMARK_PDF_DISTPATH }}/*.tar.gz
+            ${{ env.LIBREMARK_PDF_DISTPATH }}/*.build.json
+          if-no-files-found: error
+          compression-level: 0
+
+  validate:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            runner: ubuntu-24.04
+          - platform: windows-x64
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Set validation paths
+        shell: pwsh
+        run: |
+          $Browser = Join-Path $env:RUNNER_TEMP 'release-browsers'
+          "LIBREMARK_PDF_BROWSER_SOURCE=$Browser" >> $env:GITHUB_ENV
+          "PLAYWRIGHT_BROWSERS_PATH=$Browser" >> $env:GITHUB_ENV
+          "CANDIDATE_DIR=$(Join-Path $env:RUNNER_TEMP 'candidate upload')" >> $env:GITHUB_ENV
+          "EVIDENCE_DIR=$(Join-Path $env:RUNNER_TEMP 'native evidence')" >> $env:GITHUB_ENV
+          "PROOF_DIR=$(Join-Path $env:RUNNER_TEMP 'release proof')" >> $env:GITHUB_ENV
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-${{ matrix.platform }}
+          path: ${{ env.CANDIDATE_DIR }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: Install locked validation dependencies
+        run: >-
+          python -m pip install --only-binary=:all: --require-hashes
+          -r requirements/locks/${{ matrix.platform }}-py314.txt
+      - name: Validate the existing Linux archive
+        if: runner.os == 'Linux'
+        run: |
+          python -m playwright install --with-deps --only-shell chromium
+          xvfb-run -a -n 230 ./tools/validate-linux-artifact.sh --evidence-root "$EVIDENCE_DIR" \
+            --python "$(command -v python)" --browser-source "$LIBREMARK_PDF_BROWSER_SOURCE" \
+            --archive "$CANDIDATE_DIR/LibreMarkPDF-linux-x86_64-candidate.tar.gz"
+          mkdir "$PROOF_DIR"
+          cp "$EVIDENCE_DIR"/{canonical-report.json,validated.json,manual-linux-gui-review.md} "$PROOF_DIR/"
+          cp "$EVIDENCE_DIR"/artifacts/*.spdx.json "$EVIDENCE_DIR/logs/offline-verdict.json" "$PROOF_DIR/"
+      - name: Validate the existing Windows archive
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          python -m playwright install --only-shell chromium
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $Archive = @(Get-ChildItem -LiteralPath $env:CANDIDATE_DIR -Filter '*.zip')
+          if ($Archive.Count -ne 1) { throw 'Expected one Windows candidate ZIP' }
+          & .\tools\validate-windows-artifact.ps1 -EvidenceRoot $env:EVIDENCE_DIR `
+            -Python (Get-Command python).Source -Archive $Archive[0].FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path $env:PROOF_DIR | Out-Null
+          foreach ($Name in 'canonical-report.json', 'validated.json', 'manual-gui-review.md', 'LibreMarkPDF-Windows-x64.spdx.json', 'logs\offline-verdict.json') {
+              Copy-Item -LiteralPath (Join-Path $env:EVIDENCE_DIR $Name) -Destination $env:PROOF_DIR
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proof-${{ matrix.platform }}
+          path: ${{ env.PROOF_DIR }}
+          if-no-files-found: error
+
+  assemble:
+    needs: validate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/release-inputs
+      - name: Verify the native proofs and assemble the files to sign
+        run: python -m tools.release_candidate assemble "$RUNNER_TEMP/release-inputs" "$RUNNER_TEMP/release-candidate"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-candidate
+          path: ${{ runner.temp }}/release-candidate
+          if-no-files-found: error
+          compression-level: 0
