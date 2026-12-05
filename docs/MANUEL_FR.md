@@ -254,6 +254,9 @@ python -m libremark_pdf --version
 python -m libremark_pdf doctor --json
 ```
 
+Dans le diagnostic, `ffmpeg_revision` vaut `null` quand le dossier Chromium
+sélectionné ne contient pas l’exécutable FFmpeg autonome de Playwright.
+
 La CLI ne pose aucune question. Le code de sortie `0` signifie que toutes les
 conversions demandées ont réussi. Avec `--json`, stdout contient exactement un objet pour
 un fichier ou un objet `{"results": [...]}` pour un lot. Chaque résultat contient

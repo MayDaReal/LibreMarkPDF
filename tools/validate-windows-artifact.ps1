@@ -196,6 +196,9 @@ try {
     if (Test-Path -LiteralPath (Join-Path $Candidate "_internal\browsers\.links")) {
         throw "Playwright source-link metadata must not enter the candidate."
     }
+    if (Get-ChildItem -LiteralPath $Candidate -Recurse -Force -Filter "ffmpeg-*") {
+        throw "The standalone Playwright FFmpeg payload must not enter the candidate."
+    }
 
     $IsolatedProfile = New-Item -ItemType Directory -Force -Path (
         Join-Path $RuntimeDir "empty-profile"

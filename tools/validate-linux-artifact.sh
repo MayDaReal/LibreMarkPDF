@@ -228,6 +228,10 @@ if [[ -e "$candidate/_internal/browsers/.links" ]]; then
   echo "Playwright source-link metadata must not enter the candidate." >&2
   exit 1
 fi
+if [[ -n "$(find "$candidate" -iname 'ffmpeg-*' -print -quit)" ]]; then
+  echo "The standalone Playwright FFmpeg payload must not enter the candidate." >&2
+  exit 1
+fi
 external_candidate="$candidate"
 cli="$external_candidate/LibreMarkPDF-cli"
 gui="$external_candidate/LibreMarkPDF"

@@ -149,6 +149,8 @@ default footer is `Page {page} / {total}`.
 Dependency and browser acquisition may require network. The authoritative
 candidate build steps consume already staged inputs and perform no download.
 Conversion runs locally with the bundled resources.
+Native candidates bundle the selected Chromium Headless Shell. The standalone
+Playwright FFmpeg helper stays out of the archives.
 
 ### Windows
 

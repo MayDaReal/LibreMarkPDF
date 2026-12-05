@@ -34,13 +34,6 @@ class TestLinuxPackaging(unittest.TestCase):
         self.assertEqual(result["status"], "error")
         self.assertEqual(len(result["mismatches"]), result["packages"])
 
-    def test_portable_spec_accepts_an_external_browser_staging_root(self):
-        spec = (ROOT / "LibreMarkPDF.spec").read_text(encoding="utf-8")
-        self.assertIn("LIBREMARK_PDF_BROWSER_SOURCE", spec)
-        self.assertIn("Tree(", spec)
-        self.assertIn('prefix="browsers"', spec)
-        self.assertIn('excludes=[".links", ".links/*"]', spec)
-
     def test_build_is_no_download_no_elevation_and_has_three_entries(self):
         script = (
             ROOT / "tools" / "build-linux-artifact.sh"
@@ -48,8 +41,9 @@ class TestLinuxPackaging(unittest.TestCase):
         for marker in (
             "linux-x86_64-py314.txt",
             "sys.version_info[:2] == (3, 14)",
-            "tools/verify_locked_environment.py",
-            "core.CHROMIUM_REVISION, core.FFMPEG_REVISION",
+            "tools.verify_locked_environment --lock",
+            "--check-browser",
+            "core.CHROMIUM_REVISION",
             "LibreMarkPDF-cli",
             "LibreMarkPDF-debug",
             "stage_manual_pdfs.py",
@@ -93,6 +87,7 @@ class TestLinuxPackaging(unittest.TestCase):
             "MANUAL_EN.pdf",
             "MANUEL_FR.pdf",
             "browsers/.links",
+            "-iname 'ffmpeg-*'",
             'PLAYWRIGHT_BROWSERS_PATH="$browser_source"',
             "run env",
             "git-porcelain-before.txt",

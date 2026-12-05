@@ -231,6 +231,9 @@ python -m libremark_pdf --version
 python -m libremark_pdf doctor --json
 ```
 
+In the diagnostic, `ffmpeg_revision` is `null` when the selected browser
+directory has no standalone Playwright FFmpeg helper.
+
 The CLI never prompts. Exit `0` means every requested conversion succeeded.
 With `--json`, stdout contains exactly one JSON result object for a single file or a
 `{"results": [...]}` object for a batch. Each result contains `input`, `output`,

@@ -47,16 +47,13 @@ def main() -> int:
 
         identity = core.renderer_identity()
         browser_root = Path(identity["browser_path"])
-        expected = {
-            f"chromium_headless_shell-{identity['chromium_revision']}",
-            f"ffmpeg-{identity['ffmpeg_revision']}",
-        }
+        expected = {f"chromium_headless_shell-{identity['chromium_revision']}"}
         actual = {
             path.name for path in browser_root.iterdir()
-            if path.is_dir() and path.name.startswith(("chromium", "ffmpeg-"))
+            if path.is_dir() and path.name.startswith("chromium")
         } if browser_root.is_dir() else set()
         if actual != expected or not identity["browser_executables"]:
-            parser.exit(1, f"Exact Chromium and FFmpeg payloads required in {browser_root}\n")
+            parser.exit(1, f"Exact Chromium headless shell required in {browser_root}\n")
     return 0
 
 

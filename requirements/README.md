@@ -9,7 +9,8 @@ their respective native locks in `locks/`. Use CPython 3.14.10 for migration
 validation. Resolve and verify each wheel lock on its target platform.
 
 Playwright's installed wheel metadata and `driver/package/browsers.json`
-identify the Python package, Chromium headless shell and FFmpeg revisions.
+identify the Python package and Chromium headless shell revision. Native
+builds package only that shell from the Playwright staging directory.
 Keep renderer dependency updates in individual PRs and require native visual
 evidence for each change. Run `python -m libremark_pdf doctor --json` to see
 the selected identities and locate the exact staged shell.

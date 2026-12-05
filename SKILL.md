@@ -74,7 +74,9 @@ python -m libremark_pdf doctor --json
 python -m libremark_pdf convert --help
 ```
 
-`doctor --json` reports the Python runtime and the Playwright, Chromium and
-FFmpeg identities. It checks for the selected headless shell and required local
-resources without launching Chromium or downloading anything. Use the same
-renderer when resolving a missing shell.
+`doctor --json` reports the Python runtime and the Playwright and Chromium
+identities. The `ffmpeg_revision` field is `null` when the selected browser
+directory has no standalone Playwright FFmpeg helper. The command checks for
+the selected headless shell and required local resources without launching
+Chromium or downloading anything. Use the same renderer when resolving a
+missing shell.

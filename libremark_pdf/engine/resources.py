@@ -124,7 +124,9 @@ def renderer_identity() -> dict:
     return {
         "chromium_revision": CHROMIUM_REVISION,
         "chromium_version": CHROMIUM_VERSION,
-        "ffmpeg_revision": FFMPEG_REVISION,
+        "ffmpeg_revision": (
+            FFMPEG_REVISION if (_browsers_dir / f"ffmpeg-{FFMPEG_REVISION}").is_dir() else None
+        ),
         "playwright_version": PLAYWRIGHT_VERSION,
         "render_profile": DEFAULT_PROFILE_VERSION,
         "browser_path": str(_browsers_dir),
