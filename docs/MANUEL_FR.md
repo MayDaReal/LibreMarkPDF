@@ -4,8 +4,8 @@ LibreMark PDF convertit un ou plusieurs fichiers Markdown en PDF A4 mis en
 forme, directement sur votre ordinateur. Il propose une interface graphique et
 une ligne de commande non interactive.
 
-> **Version préliminaire.** Consultez la
-> [page de `v0.1.0rc2`](https://github.com/MayDaReal/LibreMarkPDF/releases/tag/v0.1.0rc2)
+> **Version préliminaire.** Consultez les
+> [versions publiées sur GitHub](https://github.com/MayDaReal/LibreMarkPDF/releases/tag/v0.1.0rc3)
 > pour les téléchargements Windows x64 et Ubuntu 24.04 x86_64 publiés, les
 > sommes de contrôle signées et les preuves de validation native. L’archive
 > Windows est vérifiable par ses sommes de contrôle signées, sans Authenticode.
@@ -253,6 +253,9 @@ python -m libremark_pdf convert report.md --theme default@1 \
 python -m libremark_pdf --version
 python -m libremark_pdf doctor --json
 ```
+
+Dans le diagnostic, `ffmpeg_revision` vaut `null` quand le dossier Chromium
+sélectionné ne contient pas l’exécutable FFmpeg autonome de Playwright.
 
 La CLI ne pose aucune question. Le code de sortie `0` signifie que toutes les
 conversions demandées ont réussi. Avec `--json`, stdout contient exactement un objet pour
