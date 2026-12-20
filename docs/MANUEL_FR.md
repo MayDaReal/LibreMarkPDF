@@ -5,7 +5,7 @@ forme, directement sur votre ordinateur. Il propose une interface graphique et
 une ligne de commande non interactive.
 
 > **Version préliminaire.** Consultez les
-> [versions publiées sur GitHub](https://github.com/MayDaReal/LibreMarkPDF/releases)
+> [versions publiées sur GitHub](https://github.com/MayDaReal/LibreMarkPDF/releases/tag/v0.1.0rc3)
 > pour les téléchargements Windows x64 et Ubuntu 24.04 x86_64 publiés, les
 > sommes de contrôle signées et les preuves de validation native. L’archive
 > Windows est vérifiable par ses sommes de contrôle signées, sans Authenticode.

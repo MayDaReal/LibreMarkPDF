@@ -5,7 +5,7 @@ computer. One shared engine serves a desktop GUI, a non-interactive CLI, and the
 agent contract in [`SKILL.md`](SKILL.md).
 
 > **Project status:** Pre-releases are available for Windows x64 and Ubuntu
-> 24.04 x86_64. See [GitHub Releases](https://github.com/MayDaReal/LibreMarkPDF/releases)
+> 24.04 x86_64. See [GitHub Releases](https://github.com/MayDaReal/LibreMarkPDF/releases/tag/v0.1.0rc3)
 > for published artifacts, signed checksums and native validation evidence.
 > The Windows archive uses checksum signing and comes without Authenticode.
 > See the [release guide](docs/RELEASE.md#release-checksum-signature) for the
