@@ -264,6 +264,24 @@ class TestCliSubprocessContract(unittest.TestCase):
         self.assertEqual(payload["browser_executables"], [])
         self.assertEqual(payload["python_version"], sys.version.split()[0])
 
+    def test_doctor_reports_the_standalone_ffmpeg_revision_only_when_staged(self):
+        executable = "chrome-headless-shell.exe" if os.name == "nt" else "chrome-headless-shell"
+        with tempfile.TemporaryDirectory() as temporary:
+            browser_dir = Path(temporary)
+            shell = browser_dir / f"chromium_headless_shell-{cli.core.CHROMIUM_REVISION}"
+            shell.mkdir()
+            (shell / executable).touch()
+            without_ffmpeg = self.run_cli("doctor", "--json", browser_dir=browser_dir)
+            (browser_dir / f"ffmpeg-{cli.core.FFMPEG_REVISION}").mkdir()
+            with_ffmpeg = self.run_cli("doctor", "--json", browser_dir=browser_dir)
+
+        self.assertEqual(without_ffmpeg.returncode, 0)
+        self.assertEqual(with_ffmpeg.returncode, 0)
+        self.assertIsNone(json.loads(without_ffmpeg.stdout)["ffmpeg_revision"])
+        self.assertEqual(
+            json.loads(with_ffmpeg.stdout)["ffmpeg_revision"], cli.core.FFMPEG_REVISION
+        )
+
     def test_unknown_option_is_one_json_document_with_no_stderr(self):
         completed = self.run_cli(
             "convert", "missing file.md", "--unknown", "--json"

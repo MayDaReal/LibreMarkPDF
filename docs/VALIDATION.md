@@ -14,9 +14,19 @@ make test-ui       # Tk orchestration and stable UI actions
 make test-visual   # canonical corpus contract
 ```
 
-Native validation through `make validate-windows` and `make validate-linux`
-produces a candidate, diagnostics, and a checklist under
-`dist/<version>/<platform>/`.
+The release workflow builds the archives in separate jobs. Native validation
+downloads the archive plus its adjacent `.build.json` receipt, verifies the
+source commit and SHA-256, then exercises the exact extracted bytes. An
+archive-only retry uses the same archive and receipt with a fresh evidence
+directory. Preserve the receipt alongside the archive until publication.
+
+For local use, `make validate-windows` and `make validate-linux` also support a
+combined build and validation run under `dist/<version>/<platform>/`. Pass
+`ARCHIVE=/path/to/archive` and a fresh `DIST_DIR` to validate an existing build.
+For standalone builds, create the adjacent receipt on the clean build checkout
+with `python -m tools.release_candidate record linux-x86_64 /path/to/archive`.
+On Windows, run `python -m tools.release_candidate pack-windows /path/to/dist`
+after building the portable directory. It creates the ZIP and its receipt.
 
 Run native candidate validation from a clean checkout so every artifact and
 evidence manifest identifies one exact commit. The validators do not install or
@@ -43,6 +53,8 @@ It defaults to `.venv-windows-py314`, `browser-win`, and
 the interpreter and evidence paths. Set `LIBREMARK_PDF_BROWSER_SOURCE` for the
 direct bootstrap, build, and validation scripts to use a separate staging
 directory, for example when retaining an earlier browser payload.
+Both native validators reject a candidate containing Playwright's standalone
+FFmpeg payload, even when the bootstrap downloaded it into the staging directory.
 
 The bootstrap scripts are interactive when a terminal is available. They ask
 for confirmation before installing Python or GNU Make. Linux searches for

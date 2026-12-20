@@ -36,7 +36,8 @@ class TestPackagingConfiguration(unittest.TestCase):
             'hiddenimports=["customtkinter", "PIL._tkinter_finder"]',
             portable,
         )
-        self.assertIn('excludes=[".links", ".links/*"]', portable)
+        self.assertIn('str(browser_source / shell_directory)', portable)
+        self.assertIn('prefix=f"browsers/{shell_directory}"', portable)
         self.assertIn('Path(sys.base_prefix) / "LICENSE.txt"', portable)
         self.assertIn('Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"', portable)
         self.assertIn('"licenses/CPython"', portable)
@@ -103,6 +104,7 @@ class TestPackagingConfiguration(unittest.TestCase):
             "MANUAL_EN.pdf",
             "MANUEL_FR.pdf",
             "browsers\\.links",
+            'Filter "ffmpeg-*"',
         ):
             self.assertIn(marker, script)
 
