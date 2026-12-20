@@ -1,5 +1,6 @@
 """Regression checks for contributor bootstrap and repository tooling."""
 
+import tomllib
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -140,9 +141,10 @@ class TestContributorTooling(unittest.TestCase):
             "xvfb-run -a python tools/run_tests.py all --coverage", quality
         )
         self.assertNotIn("tests.test_g1_spikes", quality)
-        project = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertIn('"coverage[toml]==7.17.5"', project)
-        self.assertIn("fail_under = 75", project)
+        project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        coverage = project["tool"]["coverage"]
+        self.assertTrue(coverage["run"]["branch"])
+        self.assertEqual(coverage["report"]["fail_under"], 75)
         self.assertIn("github.event.repository.private == false", security)
         combined = quality + security
         for floating in (
@@ -154,6 +156,22 @@ class TestContributorTooling(unittest.TestCase):
             self.assertNotIn(floating, combined)
         for version in ("v7.0.1", "v7.1.0", "v7.0.2", "v5.0.1"):
             self.assertIn("# " + version, combined)
+
+    def test_coverage_pin_matches_inputs_and_native_locks(self):
+        requirements = ROOT / "requirements"
+        constraints = (requirements / "constraints.txt").read_text(encoding="utf-8")
+        pins = [line for line in constraints.splitlines() if line.startswith("coverage==")]
+        self.assertEqual(len(pins), 1)
+        pin = pins[0]
+        self.assertRegex(pin, r"^coverage==\d+(?:\.\d+)+$")
+        test_extra = pin.replace("coverage==", "coverage[toml]==", 1)
+        project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        self.assertIn(test_extra, project["project"]["optional-dependencies"]["test"])
+        self.assertIn(test_extra, (requirements / "test.in").read_text(encoding="utf-8").splitlines())
+        for name in ("linux-x86_64-py314.txt", "windows-x64-py314.txt"):
+            with self.subTest(lock=name):
+                lock = (requirements / "locks" / name).read_text(encoding="utf-8")
+                self.assertIn(f"{pin} \\", lock.splitlines())
 
 
 if __name__ == "__main__":

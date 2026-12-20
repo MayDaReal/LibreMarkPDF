@@ -2,8 +2,8 @@
 # Refresh and verify using requirements/README.md.
 altgraph==0.17.5 \
     --hash=sha256:f3a22400bce1b0c701683820ac4f3b159cd301acab067c51c653e06961600597
-coverage==7.17.5 \
-    --hash=sha256:4bc0cf5a6c95af7b9ea4e8f0401d5f156e74d2c8daa055f46eb16685af208c48
+coverage==7.18.0 \
+    --hash=sha256:a989777145597f07f5db8c2e8768e3638f3a8049bcfeeb56f61fd70ccfdd8655
 customtkinter==6.0.0 \
     --hash=sha256:704fcbf1d2fca06bd7881b0afacfae72aed9864c9b6de2870e632e55eb3a0456
 darkdetect==0.8.0 \
