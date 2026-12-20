@@ -9,11 +9,14 @@ from pathlib import Path
 from PyInstaller.building.datastruct import Tree
 from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
+from libremark_pdf.engine.contracts import CHROMIUM_REVISION
 
-browser_source = os.environ.get(
+
+browser_source = Path(os.environ.get(
     "LIBREMARK_PDF_BROWSER_SOURCE",
     "browser-win" if sys.platform == "win32" else "browser-linux",
-)
+))
+shell_directory = f"chromium_headless_shell-{CHROMIUM_REVISION}"
 manual_source = os.environ.get("LIBREMARK_PDF_MANUAL_SOURCE")
 if not manual_source:
     raise SystemExit(
@@ -71,9 +74,8 @@ a = Analysis(
     optimize=0,
 )
 a.datas += Tree(
-    browser_source,
-    prefix="browsers",
-    excludes=[".links", ".links/*"],
+    str(browser_source / shell_directory),
+    prefix=f"browsers/{shell_directory}",
 )
 pyz = PYZ(a.pure)
 

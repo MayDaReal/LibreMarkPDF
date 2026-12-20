@@ -30,11 +30,10 @@ then
   echo "[FAILED] This candidate build requires CPython 3.14." >&2
   exit 1
 fi
-"$python_bin" tools/verify_locked_environment.py --lock "$lock_path"
-
 browser_source="$(realpath "$browser_source")"
-revisions="$("$python_bin" -c 'from libremark_pdf import core; print(core.CHROMIUM_REVISION, core.FFMPEG_REVISION)')"
-read -r chromium_revision ffmpeg_revision <<< "$revisions"
+PLAYWRIGHT_BROWSERS_PATH="$browser_source" \
+  "$python_bin" -m tools.verify_locked_environment --lock "$lock_path" --check-browser
+chromium_revision="$("$python_bin" -c 'from libremark_pdf import core; print(core.CHROMIUM_REVISION)')"
 shell_directory="chromium_headless_shell-$chromium_revision"
 shell_relative="$shell_directory/chrome-headless-shell-linux64/chrome-headless-shell"
 browser_executable="$browser_source/$shell_relative"
@@ -42,18 +41,6 @@ if [[ ! -x "$browser_executable" ]]; then
   echo "[FAILED] Exact Chromium headless shell revision $chromium_revision is unavailable." >&2
   exit 1
 fi
-if [[ ! -d "$browser_source/ffmpeg-$ffmpeg_revision" ]]; then
-  echo "[FAILED] FFmpeg revision $ffmpeg_revision is unavailable." >&2
-  exit 1
-fi
-if find "$browser_source" -mindepth 1 -maxdepth 1 \
-  \( -name 'chromium*' -o -name 'ffmpeg-*' \) \
-  ! -name "$shell_directory" ! -name "ffmpeg-$ffmpeg_revision" -print -quit | grep -q .
-then
-  echo "[FAILED] Browser source contains an unapproved Chromium payload." >&2
-  exit 1
-fi
-
 mkdir -p "$dist_path" "$work_path"
 PLAYWRIGHT_BROWSERS_PATH="$browser_source" \
   "$python_bin" tools/stage_manual_pdfs.py --output-dir "$manual_source"

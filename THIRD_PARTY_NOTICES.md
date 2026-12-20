@@ -41,8 +41,9 @@ are tracked in https://github.com/TomSchimansky/CustomTkinter/issues/2857.
 The exact versions and platform-specific archive SHA-256 values are in
 the native lock listed in [the dependency workflow](requirements/README.md).
 The applicable records are copied into each generated SBOM. The Chromium
-headless shell selected by Playwright carries its packaged `LICENSE.headless_shell`; the evidence inventory
-hashes that file and the complete browser payload.
+headless shell selected by Playwright carries its packaged
+`LICENSE.headless_shell`. The evidence inventory hashes that file and the
+complete shell payload. Native builds exclude Playwright's standalone FFmpeg.
 
 The frozen artifact retains CPython's license under `licenses/CPython/`.
 Wheel-supplied notices for Pillow, pypdfium2, TkinterDnD2, greenlet,
