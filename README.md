@@ -4,8 +4,8 @@ LibreMark PDF converts UTF-8 Markdown files into styled A4 PDFs on the local
 computer. One shared engine serves a desktop GUI, a non-interactive CLI, and the
 agent contract in [`SKILL.md`](SKILL.md).
 
-> **Project status:** `0.1.0rc2` is a pre-release for Windows x64 and Ubuntu
-> 24.04 x86_64. See the [release page](https://github.com/MayDaReal/LibreMarkPDF/releases/tag/v0.1.0rc2)
+> **Project status:** Pre-releases are available for Windows x64 and Ubuntu
+> 24.04 x86_64. See [GitHub Releases](https://github.com/MayDaReal/LibreMarkPDF/releases)
 > for published artifacts, signed checksums and native validation evidence.
 > The Windows archive uses checksum signing and comes without Authenticode.
 > See the [release guide](docs/RELEASE.md#release-checksum-signature) for the

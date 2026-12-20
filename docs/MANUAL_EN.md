@@ -3,8 +3,8 @@
 LibreMark PDF converts one or more Markdown files into styled A4 PDFs on your
 computer. It provides a desktop interface and a non-interactive command line.
 
-> **Pre-release notice:** see the
-> [`v0.1.0rc2` release page](https://github.com/MayDaReal/LibreMarkPDF/releases/tag/v0.1.0rc2)
+> **Pre-release notice:** see
+> [GitHub Releases](https://github.com/MayDaReal/LibreMarkPDF/releases)
 > for published Windows x64 and Ubuntu 24.04 x86_64 downloads, signed
 > checksums and native validation evidence. The Windows archive uses
 > checksum signing and comes without Authenticode.

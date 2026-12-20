@@ -29,7 +29,9 @@ jobs:
           "LIBREMARK_PDF_BROWSER_SOURCE=$(Join-Path $env:RUNNER_TEMP 'release-browsers')" >> $env:GITHUB_ENV
           "LIBREMARK_PDF_DISTPATH=$(Join-Path $env:RUNNER_TEMP 'candidate')" >> $env:GITHUB_ENV
           "LIBREMARK_PDF_WORKPATH=$(Join-Path $env:RUNNER_TEMP 'candidate-build')" >> $env:GITHUB_ENV
-      - run: git config --global core.autocrlf false
+      - run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
@@ -92,11 +94,14 @@ jobs:
           "CANDIDATE_DIR=$(Join-Path $env:RUNNER_TEMP 'candidate upload')" >> $env:GITHUB_ENV
           "EVIDENCE_DIR=$(Join-Path $env:RUNNER_TEMP 'native evidence')" >> $env:GITHUB_ENV
           "PROOF_DIR=$(Join-Path $env:RUNNER_TEMP 'release proof')" >> $env:GITHUB_ENV
-      - run: git config --global core.autocrlf false
-      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - name: Fetch the original build source
+        shell: bash
+        run: |
+          git init
+          git config core.autocrlf false
+          git config core.eol lf
+          git fetch --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-${{ matrix.platform }}
